@@ -9,6 +9,10 @@ The release workflow extracts the notes for a version from the matching
 
 ## [Unreleased]
 
+### Fixed
+
+- The `channels` command now rejects malformed or out-of-range indices instead of silently dropping channels.
+
 ## [0.8.0] - 2026-09-21
 
 The first Phase 2 restoration and workflow feature release.

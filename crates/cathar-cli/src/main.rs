@@ -1943,11 +1943,7 @@ fn main() -> Result<()> {
         }
         Command::Channels { input, out, indices } => {
             let audio = cathar::AudioData::from_file(&input)?;
-            let ids: Vec<usize> =
-                indices.split(',').filter_map(|s| s.trim().parse().ok()).collect();
-            if ids.is_empty() {
-                anyhow::bail!("no valid channel indices in: {indices}");
-            }
+            let ids = parse_channel_indices(&indices, audio.channels.len())?;
             let out_audio = cathar::AudioData {
                 sample_rate: audio.sample_rate,
                 channels: cathar::select_channels(&audio.channels, &ids),
@@ -2270,4 +2266,37 @@ fn power(channel: &[f32]) -> Option<f32> {
     }
     let mean = channel.iter().sum::<f32>() / channel.len() as f32;
     Some(channel.iter().map(|x| (x - mean).powi(2)).sum::<f32>() / channel.len() as f32)
+}
+
+fn parse_channel_indices(indices: &str, channel_count: usize) -> Result<Vec<usize>> {
+    indices
+        .split(',')
+        .map(|s| {
+            let id = s
+                .trim()
+                .parse::<usize>()
+                .map_err(|_| anyhow::anyhow!("invalid channel index: {s:?}"))?;
+            if id >= channel_count {
+                anyhow::bail!("channel index {id} out of range for {channel_count} channels");
+            }
+            Ok(id)
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_channel_indices;
+
+    #[test]
+    fn rejects_any_invalid_channel_index() {
+        for indices in ["0,2", "0,oops", "0,", "", "-1"] {
+            assert!(parse_channel_indices(indices, 2).is_err(), "{indices}");
+        }
+    }
+
+    #[test]
+    fn preserves_channel_order_and_repetition() {
+        assert_eq!(parse_channel_indices(" 1, 0,1", 2).unwrap(), vec![1, 0, 1]);
+    }
 }
